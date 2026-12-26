@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gitularity</title>
+<meta name="description" content="A black hole that eats your GitHub contribution graph.">
+<meta property="og:title" content="Gitularity">
+<meta property="og:description" content="A black hole that eats your GitHub contribution graph.">
+<meta property="og:image" content="https://cosmo-uz.github.io/gitularity/assets/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --bg: #0d1117; --line: #30363d; --text: #f0f6fc; --dim: #9198a1; --hot: #ff9d3c; color-scheme: dark; }
+  :root.light { --bg: #fff; --line: #d1d9e0; --text: #1f2328; --dim: #59636e; --hot: #b9480f; color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    background: var(--bg); color: var(--text); font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  main { width: min(1120px, 100%); margin: auto; padding: 24px 16px 40px; }
+  h1 { margin: 0; font-size: 15px; font-weight: 600; text-align: center; }
+  h1 span { color: var(--dim); font-weight: 400; }
+  #stage { margin: 12px 0 20px; aspect-ratio: 880 / 330; }
+  #stage img { display: block; width: 100%; height: 100%; }
+  form { display: flex; justify-content: center; gap: 8px; }
+  input, button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; }
+  input { width: min(280px, 60vw); }
+  button { cursor: pointer; }
+  button:hover, button[aria-pressed=true] { border-color: var(--hot); }
+  button.go { background: var(--hot); border-color: var(--hot); color: var(--bg); font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+  .row button { font-size: 13px; padding: 5px 11px; }
+  .gap { width: 12px; }
+  #status { min-height: 1.5em; margin: 14px 0 0; text-align: center; color: var(--dim); font-size: 13px; }
+  footer { max-width: 62ch; margin: 28px auto 0; text-align: center; color: var(--dim); font-size: 12px; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gitularity <span>/ your year on GitHub, past the event horizon</span></h1>
+  <div id="stage"><img id="view" alt="A black hole eating a GitHub contribution graph"></div>
+  <form id="form">
+    <input id="user" name="user" aria-label="GitHub username" placeholder="GitHub username" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="go">Feed it</button>
+  </form>
+  <div class="row">
+    <button data-disk="gargantua">Gargantua</button>
+    <button data-disk="quasar">Quasar</button>
+    <button data-disk="nebula">Nebula</button>
+    <span class="gap"></span>
+    <button id="theme" aria-pressed="false">Light</button>
+    <button id="save">Download SVG</button>
+  </div>
+  <p id="status" role="status"></p>
+  <footer>The animation is rendered in your browser. Browsers can't read GitHub's calendar directly, so this page looks up
+    the username through the public <a href="https://github.com/grubersjoe/github-contributions-api">github-contributions-api</a>.
+    The command line tool and the Action talk only to GitHub.</footer>
+</main>
+<script type="module">
+  import { render, demoContributions } from './src/index.js';
+
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  let data = demoContributions();
+  let disk = 'gargantua';
+  let theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  let url;
+
+  function draw() {
+    const next = URL.createObjectURL(new Blob([render(data, { theme, disk })], { type: 'image/svg+xml' }));
+    $('view').src = next;
+    $('view').alt = `A black hole eating ${data.user}'s GitHub contribution graph`;
+    if (url) URL.revokeObjectURL(url);
+    url = next;
+    document.documentElement.classList.toggle('light', theme === 'light');
+    $('theme').setAttribute('aria-pressed', theme === 'light');
+    for (const b of document.querySelectorAll('[data-disk]')) b.setAttribute('aria-pressed', b.dataset.disk === disk);
+  }
+
+  async function feed(user) {
+    $('status').textContent = `Locating ${user}…`;
+    try {
+      const res = await fetch(`https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(user)}?y=last`);
+      if (res.status === 404) throw new Error(`There is no GitHub user called ${user}.`);
+      if (!res.ok) throw new Error('The contributions service is not answering. Try again in a minute.');
+      const { contributions } = await res.json();
+      data = { user, days: contributions };
+      history.replaceState(null, '', `?user=${encodeURIComponent(user)}`);
+      $('status').textContent = '';
+      draw();
+    } catch (error) {
+      $('status').textContent = error instanceof TypeError ? 'Could not reach the contributions service.' : error.message;
+    }
+  }
+
+  $('form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const user = $('user').value.trim().replace(/^@/, '');
+    if (user) feed(user);
+  });
+  $('theme').addEventListener('click', () => { theme = theme === 'light' ? 'dark' : 'light'; draw(); });
+  for (const b of document.querySelectorAll('[data-disk]')) b.addEventListener('click', () => { disk = b.dataset.disk; draw(); });
+  $('save').addEventListener('click', () => {
+    Object.assign(document.createElement('a'), { href: url, download: `gitularity-${theme}.svg` }).click();
+  });
+
+  draw();
+  $('status').textContent = 'This is a made-up year. Enter a username to use a real one.';
+  if (params.get('user')) { $('user').value = params.get('user'); feed(params.get('user')); }
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "name": "gitularity",
+  "version": "0.1.0",
+  "description": "A black hole that eats your GitHub contribution graph.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "gitularity": "bin/gitularity.js"
+  },
+  "exports": "./src/index.js",
+  "files": [
+    "src",
+    "bin"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "github",
+    "contributions",
+    "contribution-graph",
+    "black-hole",
+    "profile-readme",
+    "svg",
+    "animation",
+    "github-action"
+  ],
+  "homepage": "https://cosmo-uz.github.io/gitularity/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cosmo-uz/gitularity.git"
+  }
+}
